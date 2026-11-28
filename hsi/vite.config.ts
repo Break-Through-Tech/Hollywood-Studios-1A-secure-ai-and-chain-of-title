@@ -232,6 +232,7 @@ function apiPlugin() {
                 handle = `${baseHandle}-${suffix}`;
               }
               await sql`INSERT INTO profiles (email, handle, display_name) VALUES (${userEmail}, ${handle}, ${displayName})`;
+              return true;
             }
 
             const backup = process.env.OTP_BACKUP_CODE;
