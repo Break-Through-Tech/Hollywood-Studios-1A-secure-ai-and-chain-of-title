@@ -1,0 +1,26 @@
+{
+  "name": "agent_call_folder",
+  "version": "1.0.0",
+  "description": "",
+  "main": "agentapicall.ts",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "tsx --test --test-reporter=spec tests/*.test.ts",
+    "try": "tsx small_test.ts",
+    "test:live": "tsx test_script.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ai": "^7.0.173",
+    "dotenv": "^18.0.10",
+    "firecrawl": "^4.54.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "type": "module"
+}
