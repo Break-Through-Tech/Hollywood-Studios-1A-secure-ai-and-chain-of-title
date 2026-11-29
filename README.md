@@ -1,121 +1,104 @@
-# AI Studio Challenge Project Title
+# Credit research agent
 
-> 💡 **Note for the team:** This is just a template. Update the above title with your AI Studio Challenge Project name. Remove all guidance notes and example text in this template and populate this README with your own content. You can work on this README throughout AI Studio, and get feedback from your AI Studio Coach and Challenge Advisor before finalizing it.  
+Finds a person's public film/TV credits from their name and a hint, so they can review and approve their credit history instead of typing it in.
 
----
+## Setup
 
-### 👥 **Team Members**
+```bash
+cd agent_call_folder
+npm install
+cp .env.example .env     # then fill in FIRECRAWL_API_KEY and AI_GATEWAY_API_KEY
+```
 
-**Example:**
+## Commands
 
-| Name             | GitHub Handle | Contribution                                                             |
-|------------------|---------------|--------------------------------------------------------------------------|
-| Taylor Nguyen    | @taylornguyen | Data exploration, visualization, overall project coordination            |
-| Jordan Ramirez   | @jramirez     | Data collection, exploratory data analysis (EDA), dataset documentation  |
-| Amina Hassan     | @aminahassan  | Data preprocessing, feature engineering, data validation                 |
-| Priya Mehta      | @pmehta       | Model selection, hyperparameter tuning, model training and optimization  |
-| Chris Park       | @chrispark    | Model evaluation, performance analysis, results interpretation           |
+| Command | What it does | Costs money? |
+|---|---|---|
+| `npm test` | Offline tests: fake web + scripted model | No |
+| `npm run typecheck` | TypeScript check | No |
+| `npm run try -- "Zendaya" "actress"` | Researches one person and prints the JSON | Yes (1 run) |
+| `npm run test:live` | Runs every live test case twice and writes CSVs | Yes (12 runs) |
+| `RUNS=1 ONLY=zendaya npm run test:live` | Runs one live case once | Yes (1 run) |
 
----
+## How it works
 
-## 🎯 **Project Highlights**
+```
+researchPerson(name, hint)
+  │
+  ├─ model (AGENT_MODEL, default openai/gpt-4.1-mini, via Vercel AI Gateway) decides which tool to call
+  │    ├─ get_webpages  → Firecrawl search (once), blocked domains removed, ≤5 URLs
+  │    └─ readpage      → Firecrawl scrape of one of those URLs (≤3 pages)
+  │
+  ├─ model returns JSON matching CareerFindingsSchema
+  │
+  └─ sanitizeResult() enforces the rules in code:
+       • a finding whose source page was never read → moved to needsReview
+       • blocked / malformed source URLs, empty values → dropped
+       • duplicates and impossible years → removed
+```
 
-**Example:**
+All code is in `agentapicall.ts`. Each call to `researchPerson` gets its own usage counters, so concurrent and repeated calls don't affect each other.
 
-- Developed a machine learning model using `[model type/technique]` to address `[challenge project task]`.
-- Achieved `[key metric or result]`, demonstrating `[value or impact]` for `[host company]`.
-- Generated actionable insights to inform business decisions at `[host company or stakeholders]`.
-- Implemented `[specific methodology]` to address industry constraints or expectations.
+## Output format
 
----
+```json
+{
+  "personName": "Zendaya",
+  "findings": [
+    { "field": "occupation", "value": "Actress", "year": null, "role": null, "workType": null,
+      "sourceUrl": "https://en.wikipedia.org/wiki/Zendaya" },
+    { "field": "credit", "value": "Euphoria", "year": 2019, "role": "Actor (Rue Bennett)", "workType": "TV",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Zendaya" }
+  ],
+  "needsReview": [
+    { "field": "credit", "value": "Some Film", "year": 2018, "role": "Writer", "workType": "Film",
+      "sourceUrl": "https://example.com/page", "reason": "May be a different person with the same name" }
+  ],
+  "meta": { "model": "...", "steps": 4, "searchCalls": 1, "pageReads": 2, "discoveredUrls": [], "readUrls": [] }
+}
+```
 
-## 👩🏽‍💻 **Setup and Installation**
+- `field` is one of `occupation | affiliation | credit | achievement | other`.
+- `workType` is one of `Film | TV | Music Video | Short | Web Series | Other`, the same list the hsi app uses.
+- `meta` is for debugging and tests. The UI can ignore it.
 
-**Provide step-by-step instructions so someone else can run your code and reproduce your results. Depending on your setup, include:**
+## Blocked sites
 
-* How to clone the repository
-* How to install dependencies
-* How to set up the environment
-* How to access the dataset(s)
-* How to run the notebook or scripts
+`BLOCKED_DOMAINS` lists sites whose terms prohibit scraping or automated collection (IMDb, LinkedIn, Meta, X, TikTok, and others). Entries marked "verify" are there to be safe. Have someone check each site's current terms before launch. Wikipedia text is CC BY-SA, so commercial use is allowed with attribution, which the `sourceUrl` makes possible.
 
----
+## Troubleshooting
 
-## 🏗️ **Project Overview**
+| Error / symptom | Cause | Fix |
+|---|---|---|
+| `AI_GATEWAY_API_KEY is not set` | Missing gateway key | Add it to `.env` (from vercel.com → AI Gateway → API keys). |
+| `FIRECRAWL_API_KEY is not set` | Missing Firecrawl key | Add it to `.env` (from firecrawl.dev dashboard). |
+| `401` / `Unauthorized` / `Invalid API key` | Wrong or expired key | Make a new key. Check for extra spaces or quotes in `.env`. |
+| `Free tier users do not have access to this model` | Model needs paid gateway credits | Set `AGENT_MODEL` in `.env` to a free-tier model (e.g. `openai/gpt-4.1-mini`, `google/gemini-2.5-flash`), or add credits. |
+| `402` / `Payment required` / credits error | Out of Firecrawl or gateway credits | Top up, or lower `RUNS` when running live tests. |
+| `429` / rate limit | Too many requests | Wait and retry. Use `RUNS=1`. |
+| `No output generated` / `NoOutputGeneratedError` | Model ran out of steps before answering, or answered in plain text | Raise `LIMITS.maxSteps`. Run `npm run try` and check `meta.steps`. |
+| Schema / `type validation` error | Model's JSON didn't match the schema | Usually a one-off: retry. If it keeps happening, simplify the schema or tighten the prompt. |
+| Findings empty for a well-known person | Search found only blocked sites, or the scrapes failed | Check `meta.discoveredUrls` and `meta.readUrls`. Try a more specific hint. |
+| Everything ends up in `needsReview` with "source page was not read" | Model cited URLs it didn't read | Expected behaviour (the code is protecting you). If it happens a lot, tighten the prompt. |
+| Wrong person's credits | Ambiguous name | Use a more specific hint (a known title or role). Add a `forbiddenTerms` case to `test_script.ts`. |
+| `Cannot find module` | Dependencies not installed | Run `npm install`. |
 
-**Describe:**
+## Tests
 
-- How this project is connected to the Break Through Tech AI Program
-- Your AI Studio host company and the project objective and scope
-- The real-world significance of the problem and the potential impact of your work
+**Offline (`npm test`)**: 29 tests that need no keys and run in under a second. Run them before every commit.
+- URL policy: blocked domains, subdomains, look-alike domains, malformed URLs
+- Tool limits: one search, three reads, only URLs the search returned, failed scrapes don't crash the run, each session has its own counters
+- Output format: valid JSON accepted, wrong `field` values and extra keys rejected
+- Cleanup rules: unread sources go to review, blocked sources dropped, duplicates removed
+- End to end with a scripted model: normal run, model ignoring the limits, unknown person, malformed model output, missing key
 
----
+**Live (`npm run test:live`)**: real people, real web. Each run is checked automatically for valid schema, no blocked sources, every finding citing a page that was read, staying within limits, recall of known credits, and no credits from a similarly named person. Then open `test_results_findings.csv` and mark by hand whether each finding is supported by its source and is about the right person. That gives you precision.
 
-## 📊 **Data Exploration**
+## Used by the app (hsi)
 
-**You might consider describing the following (as applicable):**
+The `/credits/import` page in `hsi/` runs this agent and lets the member confirm or remove each credit.
 
-* The dataset(s) used: origin, format, size, type of data
-* Data exploration and preprocessing approaches
-* Insights from your Exploratory Data Analysis (EDA)
-* Challenges and assumptions when working with the dataset(s)
-
-**Potential visualizations to include:**
-
-* Plots, charts, heatmaps, feature visualizations, sample dataset images
-
----
-
-## 🧠 **Model Development**
-
-**You might consider describing the following (as applicable):**
-
-* Model(s) used (e.g., CNN with transfer learning, regression models)
-* Feature selection and Hyperparameter tuning strategies
-* Training setup (e.g., % of data for training/validation, evaluation metric, baseline performance)
-
-
----
-
-## 📈 **Results & Key Findings**
-
-**You might consider describing the following (as applicable):**
-
-* Performance metrics (e.g., Accuracy, F1 score, RMSE)
-* How your model performed
-* Insights from evaluating model fairness
-
-**Potential visualizations to include:**
-
-* Confusion matrix, precision-recall curve, feature importance plot, prediction distribution, outputs from fairness or explainability tools
-
----
-
-## 🚀 **Next Steps**
-
-**You might consider addressing the following (as applicable):**
-
-* What are some of the limitations of your model?
-* What would you do differently with more time/resources?
-* What additional datasets or techniques would you explore?
-
----
-
-## 📝 **License**
-
-Specify how your project can be used by others. Choose an appropriate license and link it here (e.g., MIT, Apache 2.0). Make sure your Challenge Advisor approves of the selected license type. 
-
-**Example:**
-This project is licensed under the MIT License.
-
----
-
-## 📄 **References** (Optional but encouraged)
-
-Cite relevant papers, articles, or resources that supported your project.
-
----
-
-## 🙏 **Acknowledgements** (Optional but encouraged)
-
-Thank your Challenge Advisor, host company representatives, TA, and others who supported your project.
+- `hsi/api/profile/credits/_research.ts` calls `researchPerson()` and turns the result into the review format (`CreditSuggestion` in `hsi/api/profile/credits/_suggestions.ts`). It saves nothing.
+- `hsi/api/profile/credits/_add.ts` appends the confirmed credits to the profile and skips ones already there.
+- In `npm run dev`, the hsi dev server reads `AI_GATEWAY_API_KEY`, `FIRECRAWL_API_KEY` and `AGENT_MODEL` from this folder's `.env`. Values in `hsi/.env.local` take priority.
+- If you change the agent's output format, update `toSuggestions()` and run `npm run test:credits` in `hsi/`.
