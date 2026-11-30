@@ -137,21 +137,34 @@ export function CreditImportPage() {
   return (
     <div className="ci-page">
       <div className="ci-content">
+        <header className="ci-brandbar">
+          <img className="ci-brand-logo" src="/hero-logo.png" alt="Hollywood Studios" />
+          <span className="ci-brand-label">VAULT <i>·</i> TALENT LOOKUP</span>
+        </header>
+        <section className="ci-feature" aria-labelledby="ci-feature-title">
+          <div className="ci-marquee">
+            <p>NOW SHOWING <span>·</span> EVERY CLAIM SOURCED</p>
+            <h1 id="ci-feature-title">{step === 'review' ? 'The sourced dossier' : step === 'done' ? 'Your credits, on record' : <>Who’s in<br /><strong>the credits?</strong></>}</h1>
+          </div>
+          <p className="ci-feature-copy">
+            {step === 'review'
+              ? `A source-linked career history for ${name}. Review every finding before it reaches your profile.`
+              : step === 'done'
+                ? 'Your creative history is ready to view on your profile.'
+                : 'Type a name from film or TV. Our research agent searches the web, reads the best sources, and builds a career dossier where every fact traces back to where it came from.'}
+          </p>
+        </section>
         {step !== 'done' && (
-          <div className="ci-steps label" aria-label="Progress">
-            <span className={step === 'review' ? '' : 'ci-step-on'}>1 · Find</span>
+          <div className="ci-steps" aria-label="Progress">
+            <span className={step === 'review' ? '' : 'ci-step-on'}><i>01</i> Find credits</span>
             <span className="ci-steps-sep" />
-            <span className={step === 'review' ? 'ci-step-on' : ''}>2 · Review</span>
+            <span className={step === 'review' ? 'ci-step-on' : ''}><i>02</i> Review & save</span>
           </div>
         )}
 
         {(step === 'start' || step === 'searching') && (
           <div className="net-card ci-card">
-            <h1 className="ci-title">{welcome ? 'Welcome! Let’s add your credits' : 'Find your credits'}</h1>
-            <p className="ci-lede">
-              We can search public websites for credits under your name. You choose which ones to keep —
-              nothing is added to your profile until you confirm it.
-            </p>
+            <div className="ci-ticket-head"><span>ADMIT ONE <i>·</i> RESEARCH PASS</span><span>No. 000001</span></div>
 
             <label className="prof-field-label" htmlFor="ci-name">Your name as it appears in credits</label>
             <input id="ci-name" className="app-input" value={name} disabled={step === 'searching'}
@@ -161,6 +174,16 @@ export function CreditImportPage() {
             <input id="ci-hint" className="app-input" value={hint} disabled={step === 'searching'}
               onChange={(e) => setHint(e.target.value)} placeholder="e.g. director, Lady Bird — or a show you worked on" />
             <p className="ci-help">Helps tell you apart from other people with the same name.</p>
+
+            <div className="ci-quick-hints" aria-label="Quick hints">
+              <span>Quick hints</span>
+              {['Actor', 'Director', 'Writer', 'Producer', 'Comedian', 'Composer', 'Showrunner'].map((role) => (
+                <button key={role} type="button" className={hint === role ? 'ci-hint-chip ci-hint-chip--on' : 'ci-hint-chip'}
+                  disabled={step === 'searching'} onClick={() => setHint(hint === role ? '' : role)}>
+                  {role}
+                </button>
+              ))}
+            </div>
 
             <label className="ci-consent">
               <input type="checkbox" checked={consent} disabled={step === 'searching'} onChange={(e) => setConsent(e.target.checked)} />
@@ -184,9 +207,9 @@ export function CreditImportPage() {
               {suggestions && step === 'start' && (
                 <button className="btn btn-secondary" onClick={() => setStep('review')}>Back to results</button>
               )}
-              <button className="btn btn-primary" onClick={search}
+              <button className="btn btn-primary ci-roll-button" onClick={search}
                 disabled={step === 'searching' || !consent || name.trim().length < 2}>
-                {step === 'searching' ? 'Searching…' : 'Search'}
+                {step === 'searching' ? 'Searching…' : 'Roll it'}
               </button>
             </div>
           </div>
@@ -194,7 +217,8 @@ export function CreditImportPage() {
 
         {step === 'review' && suggestions && (
           <div className="net-card ci-card">
-            <h1 className="ci-title">Review your credits</h1>
+            <div className="ci-ticket-head"><span>SOURCED TALENT DOSSIER</span><span>{suggestions.length} FINDINGS</span></div>
+            <h2 className="ci-title">Review your credits</h2>
             {suggestions.length === 0 ? (
               <div className="empty ci-empty">
                 <h3>No credits found for “{name.trim()}”</h3>
@@ -269,6 +293,7 @@ export function CreditImportPage() {
 
         {step === 'done' && (
           <div className="net-card ci-card ci-done">
+            <div className="ci-ticket-head"><span>VAULT · TALENT LOOKUP</span><span>COMPLETE</span></div>
             <h1 className="ci-title">{added > 0 ? `Added ${added} credit${added === 1 ? '' : 's'} to your profile` : 'Nothing new to add'}</h1>
             <p className="ci-lede">You can edit or remove credits any time from the Credits section of your profile.</p>
             <div className="ci-actions">
@@ -278,6 +303,10 @@ export function CreditImportPage() {
             </div>
           </div>
         )}
+        <footer className="ci-footer">
+          <span>Vault™ prototype · Break Through Tech AI Studio</span>
+          <img src="/hero-logo.png" alt="Hollywood Studios" />
+        </footer>
       </div>
     </div>
   );
