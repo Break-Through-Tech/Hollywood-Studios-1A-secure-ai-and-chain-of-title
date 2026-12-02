@@ -40,6 +40,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let result;
     try {
       result = await researchPerson(name, hint || undefined);
+      const m = result.meta;
+      console.log(`[credit research] "${name}" (${hint || 'no hint'}): ${result.findings.length} findings, ${result.needsReview.length} to review | model ${m.model}, ${m.steps} steps, ${m.searchCalls} search, ${m.discoveredUrls.length} URLs found, ${m.readUrls.length}/${m.pageReads} pages read${m.toolErrors.length ? ' | ERRORS: ' + m.toolErrors.join('; ') : ''}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error('Credit research agent error:', message);

@@ -7,7 +7,7 @@ Finds a person's public film/TV credits from their name and a hint, so they can 
 ```bash
 cd agent_call_folder
 npm install
-cp .env.example .env     # then fill in FIRECRAWL_API_KEY and AI_GATEWAY_API_KEY
+cp .env.example .env     # then fill in FIRECRAWL_API_KEY and AI_GATEWAY_API_KEY (or ANTHROPIC_API_KEY)
 ```
 
 ## Commands
@@ -25,7 +25,9 @@ cp .env.example .env     # then fill in FIRECRAWL_API_KEY and AI_GATEWAY_API_KEY
 ```
 researchPerson(name, hint)
   │
-  ├─ model (AGENT_MODEL, default openai/gpt-4.1-mini, via Vercel AI Gateway) decides which tool to call
+  ├─ model decides which tool to call:
+  │    AI_GATEWAY_API_KEY set → AGENT_MODEL (default openai/gpt-4.1-mini) via Vercel AI Gateway
+  │    else ANTHROPIC_API_KEY set → ANTHROPIC_MODEL (default claude-haiku-5-5) via Anthropic directly
   │    ├─ get_webpages  → Firecrawl search (once), blocked domains removed, ≤5 URLs
   │    └─ readpage      → Firecrawl scrape of one of those URLs (≤3 pages)
   │
@@ -70,7 +72,7 @@ All code is in `agentapicall.ts`. Each call to `researchPerson` gets its own usa
 
 | Error / symptom | Cause | Fix |
 |---|---|---|
-| `AI_GATEWAY_API_KEY is not set` | Missing gateway key | Add it to `.env` (from vercel.com → AI Gateway → API keys). |
+| `AI_GATEWAY_API_KEY is not set (nor ANTHROPIC_API_KEY)` | No model key | Add `AI_GATEWAY_API_KEY` (vercel.com → AI Gateway → API keys) or `ANTHROPIC_API_KEY` (console.anthropic.com) to `.env`. |
 | `FIRECRAWL_API_KEY is not set` | Missing Firecrawl key | Add it to `.env` (from firecrawl.dev dashboard). |
 | `401` / `Unauthorized` / `Invalid API key` | Wrong or expired key | Make a new key. Check for extra spaces or quotes in `.env`. |
 | `Free tier users do not have access to this model` | Model needs paid gateway credits | Set `AGENT_MODEL` in `.env` to a free-tier model (e.g. `openai/gpt-4.1-mini`, `google/gemini-2.5-flash`), or add credits. |

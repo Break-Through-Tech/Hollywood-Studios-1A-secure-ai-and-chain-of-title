@@ -13,9 +13,11 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.113",
     "ai": "^7.0.173",
     "dotenv": "^18.0.10",
-    "firecrawl": "^4.54.0"
+    "firecrawl": "^4.54.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
