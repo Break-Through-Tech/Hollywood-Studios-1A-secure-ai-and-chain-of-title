@@ -28,7 +28,7 @@ No source file was edited. Both fixes are local state: one database row, and how
 
    ```sql
    INSERT INTO applications (first_name, last_name, email, status)
-   VALUES ('Paco', 'Test', 'paco@test.com', 'approved')
+   VALUES ('Fen', 'Test', 'fen@test.com', 'approved')
    ON CONFLICT (email) DO UPDATE SET status = 'approved';
    ```
 
