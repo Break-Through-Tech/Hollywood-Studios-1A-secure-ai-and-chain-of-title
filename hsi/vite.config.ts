@@ -65,7 +65,7 @@ function apiPlugin() {
       if (env.OLLAMA_MODEL) process.env.OLLAMA_MODEL = env.OLLAMA_MODEL;
       // Credit research agent keys: hsi/.env*.local wins, else agent_call_folder/.env.
       const agentEnv = loadEnv(config.mode, `${config.envDir}/../agent_call_folder`, '');
-      for (const key of ['AI_GATEWAY_API_KEY', 'FIRECRAWL_API_KEY', 'AGENT_MODEL']) {
+      for (const key of ['AI_GATEWAY_API_KEY', 'FIRECRAWL_API_KEY', 'AGENT_MODEL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL']) {
         const value = env[key] || agentEnv[key];
         if (value) process.env[key] = value;
       }

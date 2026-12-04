@@ -16,6 +16,7 @@ How the credit-research agent works
 import "dotenv/config";
 import { Firecrawl, type SearchResultWeb } from "firecrawl";
 import { generateText, Output, stepCountIs, tool, type LanguageModel } from "ai";
+import { anthropic } from "@ai-sdk/anthropic"; // reads ANTHROPIC_API_KEY from the environment
 import { z } from "zod";
 
 // ---------- CONFIG ----------
@@ -23,6 +24,23 @@ import { z } from "zod";
 // Any Vercel AI Gateway model ID. Set AGENT_MODEL in .env to switch without editing code.
 // Anthropic models need paid gateway credits; the default below works on the free tier.
 export const DEFAULT_MODEL = process.env.AGENT_MODEL || "openai/gpt-4.1-mini";
+
+// Used only when there is no gateway key but ANTHROPIC_API_KEY is set: calls Anthropic directly.
+// Set ANTHROPIC_MODEL in .env to switch (e.g. claude-sonnet-5-5 or claude-opus-5-5).
+export const DEFAULT_ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
+
+/**
+ * Picks the model: an explicit option (tests) wins, then the Vercel AI Gateway
+ * (AI_GATEWAY_API_KEY), then Anthropic directly (ANTHROPIC_API_KEY).
+ */
+export function resolveModel(override?: LanguageModel): LanguageModel {
+  if (override) return override;
+  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) return DEFAULT_MODEL;
+  if (process.env.ANTHROPIC_API_KEY) return anthropic(DEFAULT_ANTHROPIC_MODEL);
+  throw new Error(
+    "AI_GATEWAY_API_KEY is not set (nor ANTHROPIC_API_KEY). Add one to agent_call_folder/.env (copy .env.example).",
+  );
+}
 
 export const LIMITS = {
   searches: 1, // web searches per session
@@ -95,6 +113,8 @@ export type ResearchResult = CareerFindings & {
     pageReads: number;
     discoveredUrls: string[];
     readUrls: string[];
+    /** Search / page-read failures the model saw (e.g. Firecrawl out of credits). */
+    toolErrors: string[];
   };
 };
 
@@ -171,6 +191,7 @@ export function createResearchSession(
     pageReads: 0,
     discoveredUrls: new Set<string>(),
     readUrls: new Set<string>(),
+    toolErrors: [] as string[],
   };
 
   const get_webpages = tool({
@@ -188,6 +209,7 @@ export function createResearchSession(
         for (const p of pages) state.discoveredUrls.add(normalizeUrl(p.url));
         return { pages };
       } catch (err) {
+        state.toolErrors.push(`search: ${errorMessage(err)}`);
         return { error: `Search failed: ${errorMessage(err)}` };
       }
     },
@@ -211,6 +233,7 @@ export function createResearchSession(
         state.readUrls.add(key);
         return { url, content };
       } catch (err) {
+        state.toolErrors.push(`read ${url}: ${errorMessage(err)}`);
         return { error: `Could not read page: ${errorMessage(err)}` };
       }
     },
@@ -327,11 +350,7 @@ export async function researchPerson(
   if (cleanName.length < 2) throw new Error("researchPerson: name must be at least 2 characters.");
   const cleanHint = hint?.trim() || "film industry";
 
-  if (!options.model && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
-    throw new Error("AI_GATEWAY_API_KEY is not set. Add it to agent_call_folder/.env (copy .env.example).");
-  }
-
-  const model = options.model ?? DEFAULT_MODEL;
+  const model = resolveModel(options.model);
   const blocked = options.blockedDomains ?? BLOCKED_DOMAINS;
   const web = options.web ?? firecrawlClient();
   const session = createResearchSession(cleanName, cleanHint, web, blocked);
@@ -356,6 +375,7 @@ export async function researchPerson(
       pageReads: session.state.pageReads,
       discoveredUrls: [...session.state.discoveredUrls],
       readUrls: [...session.state.readUrls],
+      toolErrors: [...session.state.toolErrors],
     },
   };
 }

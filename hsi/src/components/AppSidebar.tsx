@@ -28,19 +28,22 @@ function NavIcon({ icon }: { icon: Icon }) {
 
 interface Me { handle: string | null; display_name: string | null; avatar_url: string | null }
 
-// The rail remounts on every route; the signed-in person doesn't change between them.
-let meCache: Promise<Me | null> | null = null;
+// The rail remounts on every route, so cache the signed-in person, keyed by email:
+// sign-out and sign-in navigate without a page reload, and a cache that ignored the
+// email kept showing the previous account in the rail.
+let meCache: { email: string; me: Promise<Me | null> } | null = null;
 function loadMe(): Promise<Me | null> {
-  if (meCache) return meCache;
   const email = localStorage.getItem('hsi-user-email');
-  if (!email) return Promise.resolve(null);
-  meCache = fetch('/api/settings/account/get', {
+  if (!email) { meCache = null; return Promise.resolve(null); }
+  if (meCache?.email === email) return meCache.me;
+  const me: Promise<Me | null> = fetch('/api/settings/account/get', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
   })
     .then(r => (r.ok ? r.json() : null))
     .then(d => (d?.profile ? { handle: d.profile.handle, display_name: d.profile.display_name, avatar_url: d.profile.avatar_url } : { handle: null, display_name: email, avatar_url: null }))
     .catch(() => null);
-  return meCache;
+  meCache = { email, me };
+  return me;
 }
 
 export function AppSidebar({ onSettingsClick }: { onSettingsClick?: () => void }) {

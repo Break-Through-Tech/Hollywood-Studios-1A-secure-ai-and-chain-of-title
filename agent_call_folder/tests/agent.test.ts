@@ -3,7 +3,7 @@
 // without network access or API keys.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { researchPerson } from "../agentapicall.js";
+import { DEFAULT_ANTHROPIC_MODEL, DEFAULT_MODEL, researchPerson, resolveModel } from "../agentapicall.js";
 import { fakeWeb, scriptedModel, credit } from "./helpers.js";
 
 const WIKI = "https://en.wikipedia.org/wiki/Zendaya";
@@ -116,15 +116,38 @@ describe("researchPerson (offline, scripted model)", () => {
     assert.equal(calls.search.length, 0);
   });
 
-  test("clear error when the gateway key is missing", async () => {
-    const saved = { gw: process.env.AI_GATEWAY_API_KEY, oidc: process.env.VERCEL_OIDC_TOKEN };
-    delete process.env.AI_GATEWAY_API_KEY;
-    delete process.env.VERCEL_OIDC_TOKEN;
-    try {
-      await assert.rejects(researchPerson("Zendaya", "actress", { web: fakeWeb().web }), /AI_GATEWAY_API_KEY/);
-    } finally {
-      if (saved.gw !== undefined) process.env.AI_GATEWAY_API_KEY = saved.gw;
-      if (saved.oidc !== undefined) process.env.VERCEL_OIDC_TOKEN = saved.oidc;
+  const MODEL_KEYS = ["AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN", "ANTHROPIC_API_KEY"] as const;
+  async function withModelKeys(values: Partial<Record<(typeof MODEL_KEYS)[number], string>>, fn: () => unknown) {
+    const saved = Object.fromEntries(MODEL_KEYS.map((k) => [k, process.env[k]]));
+    for (const k of MODEL_KEYS) {
+      if (values[k] === undefined) delete process.env[k];
+      else process.env[k] = values[k];
     }
+    try {
+      await fn();
+    } finally {
+      for (const k of MODEL_KEYS) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+  }
+
+  test("clear error when no model key is set", async () => {
+    await withModelKeys({}, () =>
+      assert.rejects(researchPerson("Zendaya", "actress", { web: fakeWeb().web }), /AI_GATEWAY_API_KEY/),
+    );
+  });
+
+  test("model choice: gateway key wins, else Anthropic key, never a network call", async () => {
+    await withModelKeys({ AI_GATEWAY_API_KEY: "gw", ANTHROPIC_API_KEY: "ak" }, () => {
+      assert.equal(resolveModel(), DEFAULT_MODEL);
+    });
+    await withModelKeys({ ANTHROPIC_API_KEY: "ak" }, () => {
+      const model = resolveModel();
+      assert.equal(typeof model === "string" ? model : model.modelId, DEFAULT_ANTHROPIC_MODEL);
+    });
+    const scripted = scriptedModel([]);
+    await withModelKeys({}, () => assert.equal(resolveModel(scripted), scripted));
   });
 });
