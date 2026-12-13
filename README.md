@@ -1,4 +1,4 @@
-# Credit research agent
+# Hollywood Studios: Credit research agent
 
 Finds a person's public film/TV credits from their name and a hint, so they can review and approve their credit history instead of typing it in.
 
