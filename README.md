@@ -1,8 +1,17 @@
 # Hollywood Studios: Credit research agent
+**Objective.** New members of the Hollywood Studios platform (`hsi`) have to enter their film/TV credit history by hand before they can use the platform fully. This project builds a research agent that drafts that history for them: the member types their name and an optional hint (for example "actress" or a known title), and the agent returns a list of credits, each linked to the public page it came from. The member then confirms or removes each one.
 
-Finds a person's public film/TV credits from their name and a hint, so they can review and approve their credit history instead of typing it in to their Hollywood Studios profile. This allows them to engage with the platform faster and more efficiently.
+**Scope.**
+- A web research agent (`agent_call_folder/agentapicall.ts`) that searches the web, reads a small number of pages, and returns structured JSON.
+- Code-enforced safety rules: blocked sites, hard limits on searches and page reads, and checks that every credit cites a page the agent actually read.
+- Integration with the `hsi` app's `/credits/import` review page, including matching credits to existing movie/TV pages.
+- An offline test suite and a live evaluation suite with hand-labelled precision.
 
-Company affiliation: Hollywood Studios
+**Out of scope.** Scraping sites whose terms forbid it (IMDb, LinkedIn, Meta, X, TikTok and others), and saving any credit without the member's confirmation.
+
+**Impact.** Members get to a populated profile faster, with every suggested credit traceable to a source, and nothing saved until they approve it.
+
+**Affiliation.** Built as part of [Break Through Tech](https://www.breakthroughtech.org/)'s **AI Studio** program, with host company **Chambers Capital Ventures / Hollywood Studios AI**.
 
 ## Setup
 
@@ -67,6 +76,19 @@ All code is in `agentapicall.ts`. Each call to `researchPerson` gets its own usa
 ## Blocked sites
 
 `BLOCKED_DOMAINS` lists sites whose terms prohibit scraping or automated collection (IMDb, LinkedIn, Meta, X, TikTok, and others). Entries marked "verify" are there to be safe. Have someone check each site's current terms before launch. Wikipedia text is CC BY-SA, so commercial use is allowed with attribution, which the `sourceUrl` makes possible.
+
+## Data Exploration
+This project has no fixed training dataset. The agent uses a pretrained language model and works on live web pages, so the "data" is (1) the web pages it finds for each person and (2) the evaluation set we built to test it.
+
+### Data sources
+
+| Source | What it is | How it's used |
+|---|---|---|
+| Firecrawl search results | Up to 5 URLs per person, after blocked sites are removed | Candidate pages for the agent to read |
+| Firecrawl page scrapes | The text of up to 3 of those pages | Where credits are extracted from |
+| Live evaluation set (`test_script.ts`) | 6 real people, each run twice (12 runs) | Measures schema validity, limits, recall of known credits, and name-clash errors |
+| `test_results_findings.csv` | One row per finding from a live run | Hand-labelled for precision |
+| `checked_findings_run1.csv`, `checked_findings_run2.csv` | Labelled live runs | Run 2 is fully labelled; run 1 is mostly unlabelled |
 
 ## Troubleshooting
 
@@ -146,6 +168,10 @@ The `/credits/import` page in `hsi/` runs this agent and lets the member confirm
 - **Limits:**
   - Recall is capped by the 3-page reading budget, so long careers are only partly covered.
   - Most of the first run's findings (`checked_findings_run1.csv`) have not been hand-labelled yet.
+ 
+  ## License
+  This project was built with a host company, so the license must be confirmed with Chambers Capital Ventures / Hollywood Studios AI before release. If it is open-sourced, a permissive license such as Apache 2.0 or MIT is a common choice.
+  Note on data: Wikipedia text used as a source is licensed under CC BY-SA 4.0, which allows commercial use with attribution. Every finding keeps its sourceUrl, which makes that attribution possible.
   ## Next Steps:
-- **Copy and Paste from IMBD** Add option to copy and paste from their own resume or their own IMBD profile page. This would not violate the terms of IMBD and may provide more accurate or complete results for some.
+**Copy and Paste from IMBD** Add option to copy and paste from their own resume or their own IMBD profile page. This would not violate the terms of IMBD and may provide more accurate or complete results for some.
 
