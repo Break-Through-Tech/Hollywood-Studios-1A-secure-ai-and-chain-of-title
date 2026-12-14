@@ -80,6 +80,23 @@ All code is in `agentapicall.ts`. Each call to `researchPerson` gets its own usa
 ## Data Exploration
 This project has no fixed training dataset. The agent uses a pretrained language model and works on live web pages, so the "data" is (1) the web pages it finds for each person and (2) the evaluation set we built to test it.
 
+### Preprocessing
+
+Every run passes through four steps before a finding reaches the member:
+
+1. **Domain filtering.** Each search result is checked against `BLOCKED_DOMAINS`, including subdomains and look-alike domains (e.g. `imdb.com.example.net`). Malformed URLs are dropped. At most 5 URLs are kept.
+2. **Budgeting.** The agent gets 1 search and at most 3 page reads per person, and may only read URLs that the search returned. Failed scrapes are skipped instead of crashing the run.
+3. **Schema validation.** The model's output must match `CareerFindingsSchema` (field, value, year, role, work type, source URL). Wrong `field` values and extra keys are rejected.
+4. **Cleanup in code (`sanitizeResult()`).**
+   - A finding whose source page was never read → moved to `needsReview`
+   - Blocked or malformed source URLs and empty values → dropped
+   - Duplicates and impossible years → removed
+
+**Assumptions**
+- A credit is only trusted if the agent actually read the page it cites.
+- Wikipedia and other non-blocked pages are accurate enough to *suggest* credits; the member is the final check.
+- The name plus hint is enough to identify the right person in most cases. Name clashes are tested separately with "forbidden terms."
+
 ### Data sources
 
 | Source | What it is | How it's used |
@@ -129,7 +146,7 @@ The `/credits/import` page in `hsi/` runs this agent and lets the member confirm
 - 
   ## Team Members:
   - Akua (akuay)
-  | Elena | [@elenazli](https://github.com/elenazli) | Wrote the LLM call and helped make key design decisions; integrated a teammate's UI changes, made the search work without a Vercel AI Gateway key, and added demo profiles; expanded the tests and made sure all agent tests pass; wrote final presentation and filmed the demo videos for presentation
+  - Elena (elenazli) | Wrote the LLM call and helped make key design decisions; integrated a teammate's UI changes, made the search work without a Vercel AI Gateway key, and added demo profiles; expanded the tests and made sure all agent tests pass; wrote final presentation and filmed the demo videos for presentation
   - Rebeca (rrebeca7)
   - Bhavya (bhavya-m13)
   - Krishnika ()
@@ -168,6 +185,60 @@ The `/credits/import` page in `hsi/` runs this agent and lets the member confirm
 - **Limits:**
   - Recall is capped by the 3-page reading budget, so long careers are only partly covered.
   - Most of the first run's findings (`checked_findings_run1.csv`) have not been hand-labelled yet.
+ 
+## Code Highlights
+
+### Agent (`agent_call_folder/`)
+
+| File / function | What it does |
+|---|---|
+| `agentapicall.ts` → `researchPerson(name, hint)` | Entry point. Runs the agent loop and returns findings, needsReview items and debug metadata. Each call has its own usage counters. |
+| `get_webpages` tool | Runs one Firecrawl search, removes blocked domains, and returns at most 5 URLs. |
+| `readpage` tool | Scrapes one URL from the search results (max 3 per run). Refuses URLs the search did not return. |
+| `CareerFindingsSchema` | The output schema: `findings` and `needsReview`, each with field, value, year, role, work type and source URL. |
+| `sanitizeResult()` | Enforces the rules in code: moves unread-source findings to review, drops blocked/malformed sources, removes duplicates and impossible years. |
+| `BLOCKED_DOMAINS` | Sites whose terms prohibit scraping (IMDb, LinkedIn, Meta, X, TikTok, and others). |
+| `LIMITS` | Caps on searches, page reads and model steps. |
+| `test_script.ts` | Live evaluation: real people, recall checks and `forbiddenTerms` for name clashes. Writes the results CSVs. |
+
+### App integration (`hsi/api/profile/credits/`)
+
+| File / function | What it does |
+|---|---|
+| `_research.ts` | Calls `researchPerson()` and converts the result into review suggestions. Sorts each role into a department (Acting, Directing, Writing…). Saves nothing. |
+| `_suggestions.ts` → `toSuggestions()`, `CreditSuggestion` | The review format shown on the `/credits/import` page. |
+| `_entity-match.ts` | Matches each credit to an existing movie/TV page by title, type and year. If two pages fit equally well, shows no poster rather than risk the wrong one. |
+| `_add.ts` | Appends only the credits the member confirmed, skipping ones already on the profile. |
+ 
+## Why These Methods and Tools
+
+| Choice | Why we chose it |
+|---|---|
+| **Agent with tools instead of a single LLM call** | Our first version was a single API call. It could not look anything up, so it relied on the model's memory and could invent credits. Giving the model `get_webpages` and `readpage` tools grounds every credit in a real page. |
+| **`openai/gpt-4.1-mini` as the default model** | Cheap, fast, available on the free tier, and reliable at tool calling and structured JSON output. Stronger models can be swapped in with one setting. |
+| **Vercel AI Gateway** | One API key and one interface for many model providers, so we can switch models via `AGENT_MODEL` without changing the code. |
+| **Firecrawl** | Handles both search and scraping and returns clean page text, so we didn't need to write and maintain our own scraper. |
+| **Strict JSON schema** | The app needs structured credits (title, year, role, work type) to show them for review and match them to existing titles. A schema rejects malformed output instead of passing it through. |
+| **Rules enforced in code, not just the prompt** | In testing, the model sometimes cited pages it never read, even when told not to. Checks in `sanitizeResult()` catch this every time, whatever the model does. |
+| **Blocked-domain list** | Many entertainment sites (IMDb, LinkedIn, Meta, X, TikTok) prohibit scraping in their terms. Blocking them keeps the product legally safe for the host company. |
+| **Hard limits (1 search, 3 reads)** | Keeps cost and latency predictable per member and stops the agent from looping. |
+| **Human review before saving** | Public web data can be wrong or about a different person. Letting the member confirm each credit keeps their profile accurate. |
+| **No fine-tuning** | We had no labelled training data, and a pretrained model with good tools and checks was accurate enough (92% precision). |
+
+## Discussion and Reflection
+
+### What worked
+- **Code-enforced checks beat prompt instructions.** Telling the model to cite only pages it read was not enough; it still sometimes cited unread URLs. Moving that rule into `sanitizeResult()` made it reliable. The biggest lesson of the project: for anything that must always hold, check it in code.
+- **Grounding in real pages.** Moving from a single LLM call to an agent with search and read tools meant every credit could be traced to a source, which is what made 92% precision possible.
+- **Hints fix most name clashes.** With a specific hint (a known title or role), the agent kept 100% of labelled findings on the right person, including our tricky cases (two Nathans; an actor who shares a name with an athlete).
+
+### What didn't work as well
+- **Recall for long careers.** The 3-page budget means people with long filmographies only get part of their credits. We chose cost and speed over completeness.
+- **Reliance on Wikipedia.** Blocking IMDb and similar sites (the right call legally) leaves Wikipedia doing most of the work, so the agent is only as good as Wikipedia's coverage.
+- **Unsupported findings.** 2 of 25 labelled findings cited a real, read page that did not fully support the claim. The model can still over-read a page.
+
+### Why
+The main tension is between **safety** (blocked sites, read limits, strict checks) and **coverage** (finding every credit). We deliberately chose safety: wrong or legally risky credits hurt trust more than missing ones, and members can add missing credits by hand.
  
   ## License
   This project was built with a host company, so the license must be confirmed with Chambers Capital Ventures / Hollywood Studios AI before release. If it is open-sourced, a permissive license such as Apache 2.0 or MIT is a common choice.
