@@ -129,7 +129,7 @@ The `/credits/import` page in `hsi/` runs this agent and lets the member confirm
 - 
   ## Team Members:
   - Akua (akuay)
-  - Elena (elenazli)
+  | Elena | [@elenazli](https://github.com/elenazli) | Wrote the LLM call and helped make key design decisions; integrated a teammate's UI changes, made the search work without a Vercel AI Gateway key, and added demo profiles; expanded the tests and made sure all agent tests pass; wrote final presentation and filmed the demo videos for presentation
   - Rebeca (rrebeca7)
   - Bhavya (bhavya-m13)
   - Krishnika ()
