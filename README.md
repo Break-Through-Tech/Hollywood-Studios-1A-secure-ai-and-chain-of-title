@@ -145,7 +145,7 @@ The `/credits/import` page in `hsi/` runs this agent and lets the member confirm
 - If you change the agent's output format, update `toSuggestions()` and run `npm run test:credits` in `hsi/`.
 - 
   ## Team Members:
-  - Akua (akuay)
+  - Akua (akuay) | Created initial implementation of credit research agent; initiated and finalized decisions for language and tech stack (Vercel AI SDK, Firecrawl usage, zod formatting, custom tool usage, domain list block, max page limit search, etc). Created and edited version without connection to Neon Postgres database; desginated tasks for intial implementation and resulting tasks
   - Elena (elenazli) | Wrote the LLM call and helped make key design decisions; integrated a teammate's UI changes, made the search work without a Vercel AI Gateway key, and added demo profiles; expanded the tests and made sure all agent tests pass; wrote final presentation and filmed the demo videos for presentation
   - Rebeca (rrebeca7) | Connected the app to the Neon Postgres database and added Neon setup notes, a local-setup fix guide (hsi/docs/fix-local.md). Added changes to credit research agent, including the credit format and hard tool limits.  Created the pages for displaying and reviewing credits, and connected it with the login flow and Credits section in profile. Added more offline tests for the credit format and evaluation results where every source was hand-checked for accuracy. Updated site to match a suggested credit with the movie poster.
   - Bhavya (bhavya-m13)
