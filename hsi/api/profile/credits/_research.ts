@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { normalizeEmail } from '../../auth/_ensure-profile.js';
 import { toSuggestions, type ResearchResponse } from './_suggestions.js';
+import { matchEntities } from './_entity-match.js';
 
 /** Maps agent errors to messages a member can act on; details go to the server log. */
 function publicError(message: string): [number, string] {
@@ -54,6 +55,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       result,
       existing.map((c) => ({ title: String(c.title), year: c.year == null ? null : Number(c.year) })),
     );
+    // Posters are a nice-to-have: if the lookup fails, the review page still works.
+    try {
+      const matches = await matchEntities(sql, body.suggestions);
+      body.suggestions.forEach((s, i) => { s.match = matches[i]; });
+    } catch (err) {
+      console.error('Credit poster lookup failed:', err);
+    }
     return res.status(200).json(body);
   } catch (err) {
     console.error('Credit research error:', err);

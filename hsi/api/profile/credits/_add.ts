@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { normalizeEmail } from '../../auth/_ensure-profile.js';
 import { creditKey, validateNewCredits } from './_suggestions.js';
+import { matchEntities } from './_entity-match.js';
 
 /**
  * POST /api/profile/credits/add  { email, credits: NewCredit[] }  →  { added, skipped }
@@ -28,14 +29,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const seen = new Set(existing.map((c) => creditKey(String(c.title), c.year == null ? null : Number(c.year))));
     let sortOrder = Math.max(-1, ...existing.map((c) => Number(c.sort_order) || 0)) + 1;
 
+    // Matched here rather than trusted from the page, so a member can't link a credit to any page they like.
+    const matches = await matchEntities(sql, credits);
+
     let added = 0;
-    for (const c of credits) {
+    for (const [i, c] of credits.entries()) {
       const key = creditKey(c.title, c.year);
       if (seen.has(key)) continue;
       seen.add(key);
       await sql`
-        INSERT INTO credits (profile_id, department, title, year, role, work_type, sort_order)
-        VALUES (${profile.id}, ${c.department}, ${c.title}, ${c.year}, ${c.role}, ${c.workType}, ${sortOrder++})
+        INSERT INTO credits (profile_id, department, title, year, role, work_type, sort_order, entity_id)
+        VALUES (${profile.id}, ${c.department}, ${c.title}, ${c.year}, ${c.role}, ${c.workType}, ${sortOrder++}, ${matches[i]?.entityId ?? null})
       `;
       added++;
     }

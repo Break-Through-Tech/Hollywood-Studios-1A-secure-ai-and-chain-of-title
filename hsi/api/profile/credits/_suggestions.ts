@@ -19,6 +19,15 @@ export interface CreditSuggestion {
   needsReview: boolean;       // true when the agent wasn't sure
   reason: string | null;      // why it needs review
   alreadyOnProfile: boolean;  // same title + year is already saved
+  match: EntityMatch | null;  // the movie/show page it links to, if we have one
+}
+
+/** A movie or show page a credit was matched to (its poster, and where it links). */
+export interface EntityMatch {
+  entityId: number;
+  type: 'movie' | 'tvshow';
+  slug: string;
+  imageUrl: string | null;
 }
 
 /** POST /api/profile/credits/research → */
@@ -74,8 +83,64 @@ export function toWorkType(value: string | null): WorkType | null {
   return (WORK_TYPES as readonly string[]).includes(value ?? '') ? (value as WorkType) : null;
 }
 
-export const creditKey = (title: string, year: number | null) =>
-  `${title.trim().toLowerCase().replace(/\s+/g, ' ')}|${year ?? ''}`;
+export const normalizeTitle = (title: string) => title.trim().toLowerCase().replace(/\s+/g, ' ');
+
+export const creditKey = (title: string, year: number | null) => `${normalizeTitle(title)}|${year ?? ''}`;
+
+// ---------- matching credits to movie/show pages ----------
+
+/** A row from the entities table, as pickEntity reads it. */
+export interface EntityCandidate {
+  id: number;
+  type: string;
+  title: string;
+  slug: string;
+  year: number | null;
+  image_url: string | null;
+}
+
+/** Which entity types a credit of this work type may link to. */
+function typesFor(workType: WorkType | null): string[] {
+  switch (workType) {
+    case 'Film': case 'Short': return ['movie'];
+    case 'TV': case 'Web Series': return ['tvshow'];
+    case 'Music Video': return [];
+    default: return ['movie', 'tvshow'];
+  }
+}
+
+/** How far a credit's year is from the entity's, or null if the years rule it out. */
+function yearDistance(creditYear: number | null, e: EntityCandidate): number | null {
+  if (creditYear == null || e.year == null) return 0;
+  if (e.type === 'tvshow') {
+    // A show's year is when it started; a credit can be any later season.
+    return creditYear >= e.year - 1 ? 0 : null;
+  }
+  const d = Math.abs(creditYear - e.year);
+  return d <= 1 ? d : null;
+}
+
+/**
+ * The movie/show page a credit belongs to: same title (ignoring case and
+ * spacing), a compatible type, and a year within one. When two pages fit
+ * equally well (e.g. a film and its remake with no year to tell them apart)
+ * it returns null: no poster is better than the wrong one.
+ */
+export function pickEntity(
+  credit: { title: string; year: number | null; workType: WorkType | null },
+  candidates: EntityCandidate[],
+): EntityMatch | null {
+  const title = normalizeTitle(credit.title);
+  const types = typesFor(credit.workType);
+  const fits = candidates
+    .filter((e) => types.includes(e.type) && normalizeTitle(e.title) === title)
+    .map((e) => ({ e, d: yearDistance(credit.year, e) }))
+    .filter((x): x is { e: EntityCandidate; d: number } => x.d !== null)
+    .sort((a, b) => a.d - b.d);
+  if (fits.length === 0 || (fits.length > 1 && fits[0].d === fits[1].d)) return null;
+  const { e } = fits[0];
+  return { entityId: e.id, type: e.type as EntityMatch['type'], slug: e.slug, imageUrl: e.image_url };
+}
 
 /**
  * Keeps only `credit` findings (occupation, achievement etc. have no place in the
@@ -104,6 +169,7 @@ export function toSuggestions(
       needsReview,
       reason: needsReview ? f.reason || 'The agent was not sure about this one' : null,
       alreadyOnProfile: saved.has(creditKey(f.value, f.year)),
+      match: null,
     })),
   };
 }

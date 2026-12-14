@@ -5,7 +5,7 @@ import { EditModal, EditButton } from './EditModal';
 import { EntitySearch } from '../entity/EntitySearch';
 import { EntityCreateModal } from '../entity/EntityCreateModal';
 import { TYPE_ROUTES } from '../entity/types';
-import { blobUrl } from '../../blobUrl';
+import { PosterImage } from '../credits/PosterImage';
 
 function getLoggedInEmail() { return localStorage.getItem('hsi-user-email') || ''; }
 const DEPARTMENTS = ['Acting', 'Directing', 'Producing', 'Writing', 'Music', 'Camera', 'Editing', 'Other'];
@@ -61,13 +61,7 @@ export function ProfileCredits({ credits, isOwner, onUpdate }: { credits: Credit
               <h4 className="prof-credits-dept">{g.dept}</h4>
               {visible.map((c, i) => (
                 <div key={i} className="prof-credit-row">
-                  {c.entity_image_url ? (
-                    <img src={blobUrl(c.entity_image_url)} alt={c.title} className="prof-credit-poster" loading="lazy" />
-                  ) : (
-                    <span className="prof-credit-poster prof-credit-poster--empty">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="2" y="2" width="20" height="20" rx="2.18" /><line x1="7" y1="2" x2="7" y2="22" /><line x1="17" y1="2" x2="17" y2="22" /><line x1="2" y1="12" x2="22" y2="12" /><line x1="2" y1="7" x2="7" y2="7" /><line x1="2" y1="17" x2="7" y2="17" /><line x1="17" y1="17" x2="22" y2="17" /><line x1="17" y1="7" x2="22" y2="7" /></svg>
-                    </span>
-                  )}
+                  <PosterImage url={c.entity_image_url} alt={c.title} className="prof-credit-poster" />
                   <span className="prof-credit-year">{c.year || '—'}</span>
                   <div>
                     {c.entity_id && c.entity_slug && c.entity_type ? (

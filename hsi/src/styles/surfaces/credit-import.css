@@ -34,6 +34,10 @@
 .ci-item--removed { opacity: 0.55; background: var(--surface-2); }
 .ci-item--removed .ci-item-title { text-decoration: line-through; }
 .ci-item--saved { background: var(--surface-2); }
+.ci-poster { width: 44px; aspect-ratio: 2 / 3; flex-shrink: 0; border-radius: 4px; object-fit: cover; display: block; background: var(--surface-2); border: 1px solid var(--hair-2); }
+.ci-poster--empty { display: grid; place-items: center; color: var(--text-3); }
+.ci-item-link { color: inherit; text-decoration: none; }
+.ci-item-link:hover { color: var(--navy); text-decoration: underline; }
 .ci-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ci-item-head { display: flex; align-items: baseline; gap: 10px; }
 .ci-item-title { font-size: 14.5px; font-weight: 600; }

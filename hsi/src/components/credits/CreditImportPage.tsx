@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CreditSuggestion, NewCredit, ResearchResponse } from '../../../api/profile/credits/_suggestions';
+import { PosterImage } from './PosterImage';
+import { TYPE_ROUTES } from '../entity/types';
 
 /**
  * /credits/import — find a member's public credits with the research agent,
@@ -21,6 +23,11 @@ function safePath(value: string | null) {
 
 function hostname(url: string) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
+/** The matched movie/show poster, or a film-strip placeholder. */
+function Poster({ s }: { s: CreditSuggestion }) {
+  return <PosterImage url={s.match?.imageUrl} className="ci-poster" />;
 }
 
 async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
@@ -219,9 +226,14 @@ export function CreditImportPage() {
                     const d = s.alreadyOnProfile ? undefined : decisions[s.id];
                     return (
                       <li key={s.id} className={`ci-item${d ? ` ci-item--${d}` : ''}${s.alreadyOnProfile ? ' ci-item--saved' : ''}`}>
+                        <Poster s={s} />
                         <div className="ci-item-main">
                           <div className="ci-item-head">
-                            <span className="ci-item-title">{s.title}</span>
+                            {s.match ? (
+                              <Link to={`${TYPE_ROUTES[s.match.type]}/${s.match.slug}`} target="_blank" className="ci-item-title ci-item-link">{s.title}</Link>
+                            ) : (
+                              <span className="ci-item-title">{s.title}</span>
+                            )}
                             <span className="ci-item-year mono">{s.year ?? '—'}</span>
                           </div>
                           <div className="ci-item-meta">{[s.role, s.workType, s.department].filter(Boolean).join(' · ')}</div>
